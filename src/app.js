@@ -31,8 +31,8 @@ const allowedOrigins = new Set(
 app.use(helmet());
 app.use(cors({
   origin(origin, callback) {
-    if (!origin || allowedOrigins.has(origin)) return callback(null, true);
-    return callback(null, false);
+    if (!origin) return callback(null, true);
+    return callback(null, allowedOrigins.has(origin));
   },
 }));
 app.use(express.json({

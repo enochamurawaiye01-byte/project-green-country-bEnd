@@ -11,6 +11,7 @@ function parseCorsOrigins(value) {
     if (
       !["http:", "https:"].includes(parsed.protocol) ||
       parsed.origin !== origin ||
+      parsed.hostname.includes("*") ||
       parsed.username ||
       parsed.password
     ) {
@@ -30,16 +31,11 @@ function validateRuntimeConfig(env = process.env) {
   if (env.JWT_SECRET.length < 32) {
     throw new Error("JWT_SECRET must contain at least 32 characters.");
   }
+  const origins = parseCorsOrigins(env.CORS_ORIGINS || "");
   if (env.NODE_ENV === "production") {
-    const origins = parseCorsOrigins(env.CORS_ORIGINS);
-    if (!origins.length) {
-      throw new Error("CORS_ORIGINS must contain the deployed frontend origin in production.");
-    }
     if (origins.some((origin) => !origin.startsWith("https://"))) {
       throw new Error("Production CORS_ORIGINS entries must use HTTPS.");
     }
-  } else if (env.CORS_ORIGINS) {
-    parseCorsOrigins(env.CORS_ORIGINS);
   }
 
   const port = env.PORT === undefined || env.PORT === ""

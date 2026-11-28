@@ -26,9 +26,9 @@ test("runtime config rejects missing secrets and weak JWT keys without echoing v
 });
 
 test("production requires HTTPS CORS origins and a valid port", () => {
-  assert.throws(
-    () => validateRuntimeConfig({ ...valid, CORS_ORIGINS: "" }),
-    /CORS_ORIGINS/
+  assert.deepEqual(
+    validateRuntimeConfig({ ...valid, CORS_ORIGINS: "" }),
+    { port: 10000 }
   );
   assert.throws(
     () => validateRuntimeConfig({ ...valid, CORS_ORIGINS: "http://frontend.example.org" }),
@@ -44,4 +44,12 @@ test("CORS origins reject paths, credentials, and non-HTTP protocols", () => {
   assert.throws(() => parseCorsOrigins("https://frontend.example.org/path"), /origins/);
   assert.throws(() => parseCorsOrigins("https://name:password@frontend.example.org"), /origins/);
   assert.throws(() => parseCorsOrigins("javascript:alert(1)"), /origins/);
+  assert.throws(() => parseCorsOrigins("https://*.example.org"), /origins/);
+});
+
+test("production accepts exact HTTPS origins when a frontend is configured", () => {
+  assert.deepEqual(
+    validateRuntimeConfig({ ...valid, CORS_ORIGINS: "https://frontend.example.org" }),
+    { port: 10000 }
+  );
 });
