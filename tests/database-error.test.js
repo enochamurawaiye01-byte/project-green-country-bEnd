@@ -21,6 +21,10 @@ test("database diagnostics include only the driver code and supported driver kin
 
   assert.deepEqual(details, {
     code: "P2039",
+    errorKeys: ["code", "message", "meta"],
+    metaKeys: ["driverAdapterError"],
+    adapterErrorKeys: ["cause"],
+    adapterCauseKeys: ["kind", "originalCode", "originalMessage"],
     databaseCode: "42P01",
     driver: "postgres",
   });
@@ -31,6 +35,25 @@ test("database diagnostics omit malformed adapter details", () => {
   assert.deepEqual(getDatabaseErrorDetails({
     code: "P2039",
     meta: { driverAdapterError: { cause: { kind: "unexpected", originalCode: "secret" } } },
-  }), { code: "P2039" });
-  assert.deepEqual(getDatabaseErrorDetails({}), { code: "UNKNOWN" });
+  }), {
+    code: "P2039",
+    errorKeys: ["code", "meta"],
+    metaKeys: ["driverAdapterError"],
+    adapterErrorKeys: ["cause"],
+    adapterCauseKeys: ["kind", "originalCode"],
+  });
+  assert.deepEqual(getDatabaseErrorDetails({}), {
+    code: "UNKNOWN",
+    errorKeys: [],
+    metaKeys: [],
+    adapterErrorKeys: [],
+    adapterCauseKeys: [],
+  });
+});
+
+test("database diagnostics accept a SQLSTATE exposed as cause.code", () => {
+  assert.equal(getDatabaseErrorDetails({
+    code: "P2039",
+    meta: { driverAdapterError: { cause: { code: "23514" } } },
+  }).databaseCode, "23514");
 });
