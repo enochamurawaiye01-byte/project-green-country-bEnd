@@ -57,3 +57,21 @@ test("database diagnostics accept a SQLSTATE exposed as cause.code", () => {
     meta: { driverAdapterError: { cause: { code: "23514" } } },
   }).databaseCode, "23514");
 });
+
+test("database diagnostics classify a missing hosted database tenant without logging its message", () => {
+  const details = getDatabaseErrorDetails({
+    code: "P2039",
+    meta: {
+      driverAdapterError: {
+        cause: {
+          kind: "postgres",
+          originalCode: "XX000",
+          originalMessage: "Tenant or user not found for private-host",
+        },
+      },
+    },
+  });
+
+  assert.equal(details.databaseIssue, "DATABASE_TENANT_NOT_FOUND");
+  assert.equal(JSON.stringify(details).includes("private-host"), false);
+});

@@ -40,6 +40,9 @@ function getDatabaseErrorDetails(error) {
   if (SUPPORTED_DRIVERS.has(cause?.kind)) {
     details.driver = cause.kind;
   }
+  if (/tenant(?:\s+or\s+user)?\s+not found/i.test(cause?.originalMessage || cause?.message || "")) {
+    details.databaseIssue = "DATABASE_TENANT_NOT_FOUND";
+  }
   return details;
 }
 
