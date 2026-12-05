@@ -160,7 +160,7 @@ async function getPublicLocation(req, res) {
     if (!location) return sendError(res, 404, "NOT_FOUND", "Planting location not found.");
     return res.json({ success: true, location });
   } catch (error) {
-    console.error("Get public location failed:", { code: error.code || "UNKNOWN" });
+    console.error("Get public location failed:", getDatabaseErrorDetails(error));
     return sendError(res, 500, "LOCATION_READ_FAILED", "Unable to retrieve planting location.");
   }
 }
