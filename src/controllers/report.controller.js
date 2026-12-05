@@ -1,5 +1,6 @@
 const { getPublicStats } = require("../services/progress.service");
 const { prisma } = require("../config/database");
+const { getDatabaseErrorDetails } = require("../utils/database-error");
 
 const REPORT_ROLES = [
   "SUPER_ADMIN",
@@ -18,9 +19,7 @@ async function getPublicStatsRoute(req, res) {
   try {
     return res.json(await getPublicStats());
   } catch (error) {
-    console.error("Public statistics calculation failed:", {
-      code: error.code || "UNKNOWN",
-    });
+    console.error("Public statistics calculation failed:", getDatabaseErrorDetails(error));
 
     if (error.code === "P2021" || error.code === "P2022") {
       return res.status(503).json({

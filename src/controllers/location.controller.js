@@ -1,4 +1,5 @@
 const { prisma } = require("../config/database");
+const { getDatabaseErrorDetails } = require("../utils/database-error");
 
 const LOCATION_ROLES = ["SUPER_ADMIN", "ADMIN", "PROGRAMME_MANAGER"];
 const LOCATION_SELECT = {
@@ -131,7 +132,7 @@ async function getAll(req, res) {
     });
     return res.json({ success: true, count: locations.length, locations });
   } catch (error) {
-    console.error("List public locations failed:", { code: error.code || "UNKNOWN" });
+    console.error("List public locations failed:", getDatabaseErrorDetails(error));
     return sendError(res, 500, "LOCATION_LIST_FAILED", "Unable to retrieve planting locations.");
   }
 }
