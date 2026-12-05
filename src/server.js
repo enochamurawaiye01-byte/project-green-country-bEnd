@@ -1,10 +1,29 @@
 require("dotenv").config();
-const app = require("./app");
 const { prisma, pool } = require("./config/database");
 const { validateRuntimeConfig } = require("./config/runtime-config");
 
+function sanitizeLogText(value, fallback, maxLength) {
+  return String(value || fallback)
+    .replace(/\b(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?):\/\/[^\s"'`]+/gi, "[DATABASE_CONNECTION_REDACTED]")
+    .replace(
+      /\b(DATABASE_URL|JWT_SECRET|SUPABASE_[A-Z0-9_]*(?:KEY|TOKEN)|PAYSTACK_[A-Z0-9_]*(?:KEY|TOKEN)|password|passwd|secret|token|api[_-]?key|service[_-]?role[_-]?key)\b\s*[:=]\s*("[^"]*"|'[^']*'|[^\s,;]+)/gi,
+      "$1=[REDACTED]"
+    )
+    .replace(/\bBearer\s+[A-Za-z0-9._~+/-]+=*/gi, "Bearer [REDACTED]")
+    .slice(0, maxLength);
+}
+
+function safeErrorDetails(error) {
+  return {
+    name: sanitizeLogText(error?.name, "UnknownError", 100),
+    code: sanitizeLogText(error?.code, "NO_ERROR_CODE", 100),
+    message: sanitizeLogText(error?.message, "No error message", 500),
+  };
+}
+
 async function startServer() {
   const { port } = validateRuntimeConfig();
+  const app = require("./app");
   await prisma.$connect();
   const server = app.listen(port, "0.0.0.0");
   await new Promise((resolve, reject) => {
@@ -39,23 +58,15 @@ async function startServer() {
 
 if (require.main === module) {
   startServer().catch(async (error) => {
-   console.error("Backend startup failed:", {
-  name: error.name || "UnknownError",
-  code: error.code || "NO_ERROR_CODE",
-  message: String(error.message || "No error message")
-    .replace(/postgres(?:ql)?:\/\/[^\s"'`]+/gi, "[DATABASE_URL_REDACTED]")
-    .replace(/(password|secret|token|service_role_key)\s*[:=]\s*[^,\s]+/gi, "$1=[REDACTED]"),
-});
+    console.error("Backend startup failed:", safeErrorDetails(error));
     try {
       await prisma.$disconnect();
       await pool.end();
     } catch (shutdownError) {
-      console.error("Database cleanup after startup failure failed:", {
-        code: shutdownError.code || "UNKNOWN",
-      });
+      console.error("Database cleanup after startup failure failed:", safeErrorDetails(shutdownError));
     }
     process.exitCode = 1;
   });
 }
 
-module.exports = { startServer };
+module.exports = { safeErrorDetails, startServer };
