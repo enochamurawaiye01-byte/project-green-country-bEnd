@@ -20,14 +20,13 @@ const defaultDevelopmentOrigins = [
   "http://localhost:5500",
   "http://127.0.0.1:5500",
 ];
-const configuredOrigins = process.env.CORS_ORIGINS
+const defaultProductionOrigins = ["https://project-green-country.vercel.app"];
+const configuredOrigins = process.env.CORS_ORIGINS?.trim()
   ? parseCorsOrigins(process.env.CORS_ORIGINS)
   : process.env.NODE_ENV === "production"
-    ? []
+    ? defaultProductionOrigins
     : defaultDevelopmentOrigins;
-const allowedOrigins = new Set(
-  configuredOrigins
-);
+const allowedOrigins = new Set(configuredOrigins);
 app.use(helmet());
 app.use(cors({
   origin(origin, callback) {

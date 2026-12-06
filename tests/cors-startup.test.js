@@ -36,13 +36,35 @@ test.after(() => {
   else process.env.CORS_ORIGINS = originalCorsOrigins;
 });
 
-test("empty or unset production CORS allowlist serves requests without granting browser origins", async () => {
+test("empty or unset production CORS allowlist permits only the deployed frontend origin", async () => {
   for (const [label, origins] of [["empty", ""], ["unset", undefined]]) {
     const { server, origin } = await listenWithCorsOrigins(origins);
     try {
       const noOrigin = await fetch(`${origin}/health`);
       assert.equal(noOrigin.status, 200, `${label} allowlist should permit requests without Origin`);
       assert.equal(noOrigin.headers.get("access-control-allow-origin"), null);
+
+      const deployedFrontend = await fetch(`${origin}/health`, {
+        headers: { Origin: "https://project-green-country.vercel.app" },
+      });
+      assert.equal(deployedFrontend.status, 200);
+      assert.equal(
+        deployedFrontend.headers.get("access-control-allow-origin"),
+        "https://project-green-country.vercel.app"
+      );
+      const preflight = await fetch(`${origin}/health`, {
+        method: "OPTIONS",
+        headers: {
+          Origin: "https://project-green-country.vercel.app",
+          "Access-Control-Request-Method": "GET",
+          "Access-Control-Request-Headers": "authorization,content-type",
+        },
+      });
+      assert.equal(preflight.status, 204);
+      assert.equal(
+        preflight.headers.get("access-control-allow-origin"),
+        "https://project-green-country.vercel.app"
+      );
 
       const crossOrigin = await fetch(`${origin}/health`, {
         headers: { Origin: "https://unlisted.example.org" },
