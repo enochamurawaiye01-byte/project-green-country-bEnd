@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const { prisma } = require("../src/config/database");
 const {
   getAll: listLocations,
+  getVerifiedPublicLocations,
   createLocation,
 } = require("../src/controllers/location.controller");
 const {
@@ -68,6 +69,40 @@ test("public location listing filters out private locations", async () => {
 
   assert.deepEqual(query.where, { isPublic: true });
   assert.equal(res.statusCode, 200);
+});
+
+test("verified public map includes only locations matching verified record coordinates", async () => {
+  let query;
+  prisma.plantingLocation.findMany = async (args) => {
+    query = args;
+    return [{
+      id: "verified-location",
+      name: "Verified grove",
+      community: "Community",
+      state: "Kwara",
+      country: "Nigeria",
+      latitude: "8.5000000",
+      longitude: "4.5500000",
+      plantingRecords: [
+        { quantity: 12, latitude: "8.5000000", longitude: "4.5500000" },
+        { quantity: 50, latitude: "8.5100000", longitude: "4.5500000" },
+      ],
+    }];
+  };
+  const res = response();
+
+  await getVerifiedPublicLocations(request(), res);
+
+  assert.equal(query.where.isPublic, true);
+  assert.equal(query.where.plantingRecords.some.status, "APPROVED");
+  assert.equal(query.where.plantingRecords.some.isTestData, false);
+  assert.deepEqual(query.where.plantingRecords.some.verifiedAt, { not: null });
+  assert.deepEqual(query.where.plantingRecords.some.verifiedById, { not: null });
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.body.count, 1);
+  assert.equal(res.body.locations[0].verifiedTrees, 12);
+  assert.equal(res.body.locations[0].verifiedRecords, 1);
+  assert.equal("plantingRecords" in res.body.locations[0], false);
 });
 
 test("location creation validates coordinates and audits authorized creation", async () => {

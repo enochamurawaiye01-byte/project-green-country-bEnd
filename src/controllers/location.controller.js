@@ -137,6 +137,89 @@ async function getAll(req, res) {
   }
 }
 
+function sameCoordinate(left, right) {
+  const first = Number(left);
+  const second = Number(right);
+  return Number.isFinite(first) && Number.isFinite(second) &&
+    Math.round(first * 1e7) === Math.round(second * 1e7);
+}
+
+async function getVerifiedPublicLocations(_req, res) {
+  try {
+    const locations = await prisma.plantingLocation.findMany({
+      where: {
+        isPublic: true,
+        latitude: { not: null },
+        longitude: { not: null },
+        plantingRecords: {
+          some: {
+            status: "APPROVED",
+            isTestData: false,
+            verifiedAt: { not: null },
+            verifiedById: { not: null },
+            plantingDate: { lte: new Date() },
+            latitude: { not: null },
+            longitude: { not: null },
+          },
+        },
+      },
+      orderBy: { name: "asc" },
+      select: {
+        id: true,
+        name: true,
+        community: true,
+        state: true,
+        country: true,
+        latitude: true,
+        longitude: true,
+        plantingRecords: {
+          where: {
+            status: "APPROVED",
+            isTestData: false,
+            verifiedAt: { not: null },
+            verifiedById: { not: null },
+            plantingDate: { lte: new Date() },
+            latitude: { not: null },
+            longitude: { not: null },
+          },
+          select: {
+            quantity: true,
+            latitude: true,
+            longitude: true,
+          },
+        },
+      },
+    });
+    const verifiedLocations = locations.flatMap((location) => {
+      const recordsAtCoordinates = location.plantingRecords.filter((record) =>
+        sameCoordinate(location.latitude, record.latitude) &&
+        sameCoordinate(location.longitude, record.longitude)
+      );
+      if (!recordsAtCoordinates.length) return [];
+      return [{
+        id: location.id,
+        name: location.name,
+        community: location.community,
+        state: location.state,
+        country: location.country,
+        latitude: Number(location.latitude),
+        longitude: Number(location.longitude),
+        verifiedTrees: recordsAtCoordinates.reduce((total, record) => total + record.quantity, 0),
+        verifiedRecords: recordsAtCoordinates.length,
+      }];
+    });
+    return res.json({
+      success: true,
+      count: verifiedLocations.length,
+      locations: verifiedLocations,
+      verificationRule: "Markers require a public location whose coordinates match an approved, independently verified, non-test planting record.",
+    });
+  } catch (error) {
+    console.error("List verified public locations failed:", getDatabaseErrorDetails(error));
+    return sendError(res, 500, "VERIFIED_LOCATION_LIST_FAILED", "Unable to retrieve verified planting locations.");
+  }
+}
+
 async function getManageableLocations(req, res) {
   if (!canManage(req, res)) return;
   try {
@@ -238,6 +321,7 @@ async function updateLocation(req, res) {
 
 module.exports = {
   getAll,
+  getVerifiedPublicLocations,
   getManageableLocations,
   getPublicLocation,
   createLocation,
